@@ -18,7 +18,7 @@ FIL = Path(__file__).with_name('claude.json')
 AKTIER = {'VOLV-B.ST': 'Volvo B', '8TRA.ST': 'Traton', 'ERIC-B.ST': 'Ericsson B', 'SEB-A.ST': 'SEB A', 'INVE-B.ST': 'Investor B', 'ATCO-A.ST': 'Atlas Copco A', 'SAAB-B.ST': 'Saab B',
           'ABB.ST': 'ABB', 'ASSA-B.ST': 'Assa Abloy B', 'SAND.ST': 'Sandvik', 'HM-B.ST': 'H&M B', 'SWED-A.ST': 'Swedbank A', 'SHB-A.ST': 'Handelsbanken A', 'NDA-SE.ST': 'Nordea',
           'TELIA.ST': 'Telia', 'TEL2-B.ST': 'Tele2 B', 'ESSITY-B.ST': 'Essity B', 'EVO.ST': 'Evolution', 'ALFA.ST': 'Alfa Laval', 'NIBE-B.ST': 'Nibe B'}
-KAPITAL, AVGIFT, MAX, STOPP = 10000.0, .0025, 3, .97
+KAPITAL, AVGIFT, MAX, STOPP = 100000.0, .0025, 3, .97
 
 
 def rakna(affarer):
