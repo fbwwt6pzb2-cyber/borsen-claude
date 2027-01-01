@@ -1,8 +1,9 @@
 """Claudes låtsasportfölj. Skriver bara i claude.json. Inga riktiga ordrar.
 
+python3 handla.py oppet
 python3 handla.py status kurser.json
-python3 handla.py kop VOLV-B.ST 9 354.2 kurser.json --for "..." --emot "..."
-python3 handla.py salj VOLV-B.ST 9 360 kurser.json --for "..." --emot "..."
+python3 handla.py kop VOLV-B.ST 9 354.2 kurser.json --kurstid 10:05 --for "..." --emot "..."
+python3 handla.py salj VOLV-B.ST 9 360 kurser.json --kurstid 10:05 --for "..." --emot "..."
 python3 handla.py beslut "Vad jag gjorde eller varför jag väntade"
 
 kurser.json: {"VOLV-B.ST": 354.2, ...} med kurs för minst alla innehav.
@@ -18,6 +19,9 @@ FIL = Path(__file__).with_name('claude.json')
 AKTIER = {'VOLV-B.ST': 'Volvo B', '8TRA.ST': 'Traton', 'ERIC-B.ST': 'Ericsson B', 'SEB-A.ST': 'SEB A', 'INVE-B.ST': 'Investor B', 'ATCO-A.ST': 'Atlas Copco A', 'SAAB-B.ST': 'Saab B',
           'ABB.ST': 'ABB', 'ASSA-B.ST': 'Assa Abloy B', 'SAND.ST': 'Sandvik', 'HM-B.ST': 'H&M B', 'SWED-A.ST': 'Swedbank A', 'SHB-A.ST': 'Handelsbanken A', 'NDA-SE.ST': 'Nordea',
           'TELIA.ST': 'Telia', 'TEL2-B.ST': 'Tele2 B', 'ESSITY-B.ST': 'Essity B', 'EVO.ST': 'Evolution', 'ALFA.ST': 'Alfa Laval', 'NIBE-B.ST': 'Nibe B'}
+# Nasdaq Stockholm 2027. Övriga år stoppas tills kalendern är ifylld.
+STANGT = {'2027': {'01-01', '01-06', '03-26', '03-29', '05-06', '06-25', '12-24', '12-31'}}
+HALVDAG = {'2027-01-05', '2027-03-25', '2027-04-30', '2027-05-05', '2027-11-05'}
 KAPITAL, AVGIFT, MAX, STOPP = 100000.0, .0025, 3, .97
 
 
@@ -37,7 +41,15 @@ def rakna(affarer):
     return kontanter, inne
 
 
-def main():
+def oppet(nu):
+    dag = nu.strftime('%Y-%m-%d')
+    if dag[:4] not in STANGT:
+        sys.exit('Börskalendern saknas för ' + dag[:4] + '. Ingen affär.')
+    return nu.weekday() < 5 and dag[5:] not in STANGT[dag[:4]] and '09:00' <= nu.strftime('%H:%M') < ('12:55' if dag in HALVDAG else '17:25')
+
+
+def main(nu=None):
+    nu = nu or datetime.now(ZoneInfo('Europe/Stockholm'))
     p = argparse.ArgumentParser()
     u = p.add_subparsers(dest='vad', required=True)
     u.add_parser('status').add_argument('kurser')
@@ -47,12 +59,16 @@ def main():
         x.add_argument('antal', type=int)
         x.add_argument('kurs', type=float)
         x.add_argument('kurser')
+        x.add_argument('--kurstid', required=True, help='Klockslaget kursen gäller, HH:MM svensk tid')
         x.add_argument('--for', dest='skal', required=True)
         x.add_argument('--emot', required=True)
+    u.add_parser('oppet')
     u.add_parser('beslut').add_argument('text')
     a = p.parse_args()
+    if a.vad == 'oppet':
+        print('ÖPPET' if oppet(nu) else 'STÄNGT')
+        return
     d = json.loads(FIL.read_text(encoding='utf-8'))
-    nu = datetime.now(ZoneInfo('Europe/Stockholm'))
     tid = nu.isoformat(timespec='seconds')
     if a.vad == 'beslut':
         d['beslut'].append({'tid': tid, 'text': a.text[:600]})
@@ -68,8 +84,12 @@ def main():
             for t, (n, k) in inne.items():
                 print(f'{t}: {n} st, köpt {k:.2f}, nu {kurser[t]:.2f}, {(kurser[t] / k - 1) * 100:+.1f} %', 'MÅSTE SÄLJAS' if kurser[t] <= k * STOPP else '')
             return
-        if nu.weekday() > 4 or not '09:00' <= nu.strftime('%H:%M') < '17:25':
+        if not oppet(nu):
             sys.exit('Börsen är stängd. Ingen affär.')
+        h, m = map(int, a.kurstid.split(':'))
+        gammal = nu.hour * 60 + nu.minute - h * 60 - m
+        if not 0 <= gammal <= 30:
+            sys.exit(f'Kursen är {gammal} minuter gammal. Högst 30 tillåts. Ingen affär.')
         if a.antal < 1 or not a.kurs > 0:
             sys.exit('Antal och kurs måste vara större än noll.')
         if a.vad == 'kop':
